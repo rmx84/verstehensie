@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kohlenstoffatom Simulation - Bohr-Modell</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; font-family: Arial, sans-serif; } /* Dunklerer Hintergrund */
+    canvas { display: block; }
+    #infoPanel {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        color: white;
+        font-family: Arial, sans-serif;
+        font-size: 12px;
+        background-color: rgba(30,30,30,0.7);
+        padding: 10px;
+        border-radius: 8px;
+        max-width: 300px;
+        z-index: 10; /* Ensure it's above the canvas */
+    }
+    #infoPanel label, #infoPanel span, #infoPanel p {
+        display: block;
+        margin-bottom: 6px;
+    }
+    #infoPanel input[type="range"] {
+        width: 150px;
+        vertical-align: middle;
+        margin-left: 5px;
+    }
+    #infoPanel h3 {
+        margin-top: 0;
+        margin-bottom: 8px;
+        font-size: 14px;
+        border-bottom: 1px solid #555;
+        padding-bottom: 4px;
+    }
+    /* Style for the close button */
+    #closeInfoButton {
+        position: absolute;
+        top: 5px;
+        right: 8px;
+        background: none;
+        border: none;
+        color: white;
+        font-size: 18px;
+        cursor: pointer;
+        padding: 0;
+        line-height: 1;
+    }
+    #closeInfoButton:hover {
+        color: #ffaaaa;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+<script>
+window.onload = function() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 15, 30); // Näher an das Atom heran
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.maxPolarAngle = Math.PI; // Erlaube volle Drehung um das Atom
+  controls.minDistance = 5;
+  controls.maxDistance = 100;
+  controls.update();
+
+  scene.add(new THREE.AmbientLight(0x888888)); // Etwas Ambient-Licht
+  const pointLight = new THREE.PointLight(0xffffff, 1.0, 200);
+  pointLight.position.set(10, 20, 20);
+  scene.add(pointLight);
+  const pointLight2 = new THREE.PointLight(0xffffff, 0.5, 200);
+  pointLight2.position.set(-10, -10, -15);
+  scene.add(pointLight2);
+
+
+  // Atomkern (Kohlenstoff: 6 Protonen, 6 Neutronen für C-12)
+  const nucleusGroup = new THREE.Group();
+  const protonMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000, roughness: 0.5 }); // Rot für Protonen
+  const neutronMaterial = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5 }); // Grau für Neutronen
+  const particleRadius = 0.3; // Radius für Protonen/Neutronen
+
+  for (let i = 0; i < 6; i++) { // 6 Protonen
+    const proton = new THREE.Mesh(new THREE.SphereGeometry(particleRadius, 16, 16), protonMaterial);
+    proton.position.set(
+      (Math.random() - 0.5) * particleRadius * 2.5,
+      (Math.random() - 0.5) * particleRadius * 2.5,
+      (Math.random() - 0.5) * particleRadius * 2.5
+    );
+    nucleusGroup.add(proton);
+  }
+  for (let i = 0; i < 6; i++) { // 6 Neutronen
+    const neutron = new THREE.Mesh(new THREE.SphereGeometry(particleRadius, 16, 16), neutronMaterial);
+    neutron.position.set(
+      (Math.random() - 0.5) * particleRadius * 2.5,
+      (Math.random() - 0.5) * particleRadius * 2.5,
+      (Math.random() - 0.5) * particleRadius * 2.5
+    );
+    nucleusGroup.add(neutron);
+  }
+  scene.add(nucleusGroup);
+
+  let simulationTimeScale = 1.0;
+  const electronSpeedFactor = 0.05; // Grundgeschwindigkeit der Elektronen
+
+  // Elektronen und ihre Schalen
+  const electronsData = [
+    // 1. Schale (1s Orbital) - 2 Elektronen
+    { shell: 1, distance: 5, count: 2, color: 0x0077ff, size: 0.25 },
+    // 2. Schale (2s, 2p Orbitale) - 4 Elektronen
+    { shell: 2, distance: 10, count: 4, color: 0x00ccff, size: 0.25 }
+  ];
+
+  const electronObjects = [];
+
+  electronsData.forEach(shellData => {
+    const electronMaterial = new THREE.MeshStandardMaterial({ color: shellData.color, roughness: 0.3, metalness: 0.2 });
+    for (let i = 0; i < shellData.count; i++) {
+      const electronMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(shellData.size, 16, 16),
+        electronMaterial
+      );
+      // Zufällige Startposition auf der Schale
+      const initialAngle = Math.random() * Math.PI * 2;
+      const initialTiltAngle = (Math.random() - 0.5) * Math.PI / 6; // Leichte Neigung der Bahn für bessere Sichtbarkeit
+
+      electronMesh.position.x = Math.cos(initialAngle) * shellData.distance;
+      electronMesh.position.z = Math.sin(initialAngle) * shellData.distance;
+      // Y-Position basierend auf Neigung (optional, für 3D-Effekt)
+      // electronMesh.position.y = Math.sin(initialAngle) * shellData.distance * Math.sin(initialTiltAngle);
+
+
+      scene.add(electronMesh);
+      electronObjects.push({
+        mesh: electronMesh,
+        angle: initialAngle,
+        speed: electronSpeedFactor / Math.sqrt(shellData.distance), // Äußere langsamer (willkürlich für Optik)
+        distance: shellData.distance,
+        tiltAngle: initialTiltAngle, // Winkel für die Neigung der Bahn
+        shell: shellData.shell
+      });
+    }
+
+    // Elektronenschale zeichnen
+    const orbitPathPoints = [];
+    const segments = 64;
+    for (let i = 0; i <= segments; i++) {
+      const theta = (i / segments) * Math.PI * 2;
+      orbitPathPoints.push(new THREE.Vector3(Math.cos(theta) * shellData.distance, 0, Math.sin(theta) * shellData.distance));
+    }
+    const orbitGeometry = new THREE.BufferGeometry().setFromPoints(orbitPathPoints);
+    const orbitLine = new THREE.Line(
+      orbitGeometry,
+      new THREE.LineBasicMaterial({ color: 0x666666, transparent: true, opacity: 0.5 })
+    );
+    scene.add(orbitLine);
+  });
+
+
+  // Info-Panel
+  const infoDiv = document.createElement('div');
+  infoDiv.id = 'infoPanel';
+  // Added a close button (X) to the innerHTML
+  infoDiv.innerHTML = `
+    <button id="closeInfoButton" title="Schließen">&times;</button>
+    <h3>Kohlenstoffatom (C)</h3>
+    <p>Vereinfachtes Bohr-Modell.</p>
+    <p><b>Kern:</b> 6 Protonen (rot), 6 Neutronen (grau).</p>
+    <p><b>Elektronen (blau):</b></p>
+    <p>- 1. Schale: 2 Elektronen</p>
+    <p>- 2. Schale: 4 Elektronen</p>
+    <label for="timeScaleSlider">Simulationsgeschwindigkeit:</label>
+    <input type="range" id="timeScaleSlider" min="0.1" max="5" step="0.1" value="${simulationTimeScale}">
+    <span id="timeScaleValue">${simulationTimeScale.toFixed(1)}x</span>`;
+  document.body.appendChild(infoDiv);
+
+  const timeScaleSlider = document.getElementById('timeScaleSlider');
+  const timeScaleValue = document.getElementById('timeScaleValue');
+  timeScaleSlider.addEventListener('input', (event) => {
+    simulationTimeScale = parseFloat(event.target.value);
+    timeScaleValue.textContent = `${simulationTimeScale.toFixed(1)}x`;
+  });
+
+  // Event listener for the close button
+  const closeInfoButton = document.getElementById('closeInfoButton');
+  closeInfoButton.addEventListener('click', () => {
+    infoDiv.style.display = 'none';
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const scaledTimeFactor = simulationTimeScale;
+
+    // Leichte Drehung des Kerns für Dynamik
+    nucleusGroup.rotation.y += 0.005 * scaledTimeFactor;
+    nucleusGroup.rotation.x += 0.002 * scaledTimeFactor;
+
+
+    electronObjects.forEach(e => {
+      e.angle += e.speed * scaledTimeFactor;
+      // Kreisbahn in der XZ-Ebene
+      e.mesh.position.x = Math.cos(e.angle) * e.distance;
+      e.mesh.position.z = Math.sin(e.angle) * e.distance;
+
+      // Optionale Neigung der Bahn für 3D-Effekt (kann komplexer werden, wenn nicht alle auf gleicher Ebene)
+      // Um die Bahnen visuell zu trennen, könnte man die tiltAngle für jede Schale oder sogar jedes Elektron variieren.
+      // Hier eine einfache Implementierung, die alle Elektronen einer Schale auf der gleichen (ggf. geneigten) Ebene hält.
+      // Für dieses Beispiel bleiben wir bei flachen Bahnen in der XZ-Ebene, da die Schalen bereits durch Linien dargestellt sind.
+      // e.mesh.position.y = Math.sin(e.angle) * e.distance * Math.sin(e.tiltAngle); // Wenn geneigte Bahnen gewünscht
+    });
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  animate(); // Start the animation loop
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+</script>
+</body>
+</html>

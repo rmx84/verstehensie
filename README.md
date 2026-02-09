@@ -1,2 +1,3 @@
 # verstehensie
-verstehensie
+verstehensie.de
+verstehensie.berlin

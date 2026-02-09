@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interaktives Sonnensystem - Mit Kuipergürtel & Oortscher Wolke</title>
+  <style>
+    body { 
+        margin: 0; 
+        overflow: hidden; 
+        background: black; 
+        font-family: 'Inter', Arial, sans-serif; 
+        color: white; 
+    }
+    canvas { 
+        display: block; 
+    }
+    .info-panel {
+        position: absolute;
+        top: 10px;
+        padding: 15px;
+        background-color: rgba(0,0,0,0.8);
+        border-radius: 10px;
+        font-size: 14px;
+        line-height: 1.6;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+        max-height: 90vh; /* Maximale Höhe, um Scrollen zu ermöglichen */
+        overflow-y: auto; /* Scrollen, falls Inhalt zu lang */
+        z-index: 10; /* Stellt sicher, dass die Panels über dem Canvas liegen */
+        -webkit-overflow-scrolling: touch; /* Flüssigeres Scrollen auf iOS */
+    }
+    #controlsPanel {
+        left: 10px;
+        max-width: 300px;
+    }
+    #celestialInfoPanel {
+        right: 10px;
+        max-width: 320px; /* Etwas breiter für mehr Text */
+        display: none; /* Standardmäßig ausgeblendet */
+    }
+    .info-panel h3, .info-panel h4 {
+        margin-top: 0;
+        margin-bottom: 10px;
+        font-size: 16px;
+        border-bottom: 1px solid #555;
+        padding-bottom: 6px;
+        color: #00aaff; /* Akzentfarbe */
+    }
+    .info-panel h4 {
+        font-size: 18px; /* Größerer Titel für Himmelskörper */
+        color: #ffcc00;
+    }
+    .info-panel label, .info-panel span, .info-panel p {
+        display: block;
+        margin-bottom: 8px;
+    }
+    .info-panel input[type="range"] {
+        width: 180px;
+        vertical-align: middle;
+        margin-left: 5px;
+        cursor: pointer;
+    }
+    .info-panel strong {
+        color: #dddddd; /* Helleres Grau für Feldnamen */
+    }
+    .info-panel button {
+        background-color: #007bff;
+        color: white;
+        border: none;
+        padding: 8px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 13px;
+        margin-top: 10px;
+        transition: background-color 0.3s ease;
+    }
+    .info-panel button:hover {
+        background-color: #0056b3;
+    }
+    /* Stil für die Schließen-Buttons */
+    .close-button {
+        position: absolute;
+        top: 8px; 
+        right: 10px;
+        background: none;
+        border: none;
+        color: white;
+        font-size: 22px; /* Etwas größer für bessere Tippbarkeit */
+        font-weight: bold;
+        cursor: pointer;
+        padding: 5px; /* Vergrößert den Klick-/Tippbereich */
+        line-height: 1;
+        z-index: 11;
+    }
+    .close-button:hover {
+        color: #ffaaaa;
+    }
+    /* Scrollbar-Styling für Webkit-Browser */
+    .info-panel::-webkit-scrollbar {
+        width: 8px;
+    }
+    .info-panel::-webkit-scrollbar-track {
+        background: rgba(255,255,255,0.1);
+        border-radius: 8px;
+    }
+    .info-panel::-webkit-scrollbar-thumb {
+        background: #555;
+        border-radius: 8px;
+    }
+    .info-panel::-webkit-scrollbar-thumb:hover {
+        background: #777;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="celestialInfoPanel" class="info-panel">
+  <button id="closeCelestialInfo" class="close-button" title="Schließen">&times;</button>
+  <h4 id="celestialName"></h4>
+  <p><strong>Typ:</strong> <span id="celestialType"></span></p>
+  <p><strong>Durchmesser:</strong> <span id="celestialDiameter"></span></p>
+  <p><strong>Masse:</strong> <span id="celestialMass"></span></p>
+  <p id="distanceSunRow"><strong>Mittlere Entfernung zur Sonne:</strong> <span id="celestialDistanceSun"></span></p>
+  <p id="orbitalPeriodRow"><strong>Umlaufzeit um die Sonne:</strong> <span id="celestialOrbitalPeriodSun"></span></p>
+  <p><strong>Rotationsperiode:</strong> <span id="celestialRotationPeriod"></span></p>
+  <p id="moonsRow"><strong>Monde:</strong> <span id="celestialMoons"></span></p>
+  <p><strong>Besonderheiten:</strong> <span id="celestialNotes"></span></p>
+</div>
+
+<script>
+window.onload = function() {
+  // Szene, Kamera und Renderer initialisieren
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+  camera.position.set(0, 100, 170);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio); // Für schärfere Darstellung auf Retina-Displays
+  document.body.appendChild(renderer.domElement);
+
+  // OrbitControls für Kamerasteuerung
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.maxPolarAngle = Math.PI / 1.9; // Verhindert, dass man "unter" die Ekliptik schaut
+  controls.minDistance = 10;
+  controls.maxDistance = 800; // Maximaler Zoom-Out
+  controls.update();
+
+  // Beleuchtung
+  scene.add(new THREE.AmbientLight(0x606060));
+  const sunLight = new THREE.PointLight(0xffffff, 3.0, 5000);
+  sunLight.position.set(0, 0, 0);
+  scene.add(sunLight);
+
+  // Datenspeicher für Himmelskörperinformationen
+  const celestialBodyInfoStore = {
+    "Sonne": {
+        name: "Sonne", typ: "Stern (G-Typ Hauptreihenstern)", durchmesser: "1.392.700 km", masse: "1,989 &times; 10<sup>30</sup> kg (ca. 333.000 Erdmassen)",
+        entfernungSonne: "N/A", umlaufzeitSonne: "ca. 230 Mio. Jahre (um galakt. Zentrum)", rotationsperiode: "ca. 25 Erdtage (Äquator)", monde: "N/A",
+        besonderheiten: "Zentrum unseres Sonnensystems, liefert Licht und Wärme durch Kernfusion. Oberflächentemperatur ca. 5.500 °C."
+    },
+    "Merkur": {
+        name: "Merkur", typ: "Gesteinsplanet", durchmesser: "4.879 km", masse: "3,301 &times; 10<sup>23</sup> kg (ca. 0,055 Erdmassen)",
+        entfernungSonne: "57,9 Mio. km", umlaufzeitSonne: "88 Erdtage", rotationsperiode: "58,6 Erdtage", monde: "0",
+        besonderheiten: "Kleinster und sonnennächster Planet; extreme Temperaturunterschiede, fast keine Atmosphäre."
+    },
+    "Venus": {
+        name: "Venus", typ: "Gesteinsplanet", durchmesser: "12.104 km", masse: "4,867 &times; 10<sup>24</sup> kg (ca. 0,815 Erdmassen)",
+        entfernungSonne: "108,2 Mio. km", umlaufzeitSonne: "224,7 Erdtage", rotationsperiode: "243 Erdtage (retrograd)", monde: "0",
+        besonderheiten: "Heißester Planet (ca. 464°C) durch extremen Treibhauseffekt; dichte CO<sub>2</sub>-Atmosphäre."
+    },
+    "Erde": {
+        name: "Erde", typ: "Gesteinsplanet", durchmesser: "12.756 km (Äquator)", masse: "5,972 &times; 10<sup>24</sup> kg",
+        entfernungSonne: "149,6 Mio. km (1 AE)", umlaufzeitSonne: "365,256 Tage", rotationsperiode: "23h 56min 4s", monde: "1 (Mond)",
+        besonderheiten: "Einziger bekannter Ort mit flüssigem Wasser an der Oberfläche und komplexem Leben."
+    },
+    "Mars": {
+        name: "Mars", typ: "Gesteinsplanet", durchmesser: "6.779 km", masse: "6,417 &times; 10<sup>23</sup> kg (ca. 0,107 Erdmassen)",
+        entfernungSonne: "227,9 Mio. km", umlaufzeitSonne: "687 Erdtage", rotationsperiode: "24h 37min", monde: "2 (Phobos, Deimos)",
+        besonderheiten: "'Roter Planet' (Eisenoxid); Polkappen, höchste Vulkane, tiefste Canyons."
+    },
+    "Jupiter": {
+        name: "Jupiter", typ: "Gasriese", durchmesser: "142.984 km (Äquator)", masse: "1,898 &times; 10<sup>27</sup> kg (ca. 318 Erdmassen)",
+        entfernungSonne: "778,5 Mio. km", umlaufzeitSonne: "11,86 Erdjahre", rotationsperiode: "9h 55min", monde: "95 (Io, Europa, Ganymed, Kallisto u.a.)",
+        besonderheiten: "Größter Planet; Großer Roter Fleck (Sturm); starkes Magnetfeld."
+    },
+    "Saturn": {
+        name: "Saturn", typ: "Gasriese", durchmesser: "120.536 km (Äquator)", masse: "5,683 &times; 10<sup>26</sup> kg (ca. 95 Erdmassen)",
+        entfernungSonne: "1,434 Mrd. km", umlaufzeitSonne: "29,46 Erdjahre", rotationsperiode: "10h 33min", monde: "146 (Titan, Rhea, Enceladus u.a.)",
+        besonderheiten: "Spektakuläres Ringsystem aus Eispartikeln; geringste Dichte aller Planeten."
+    },
+    "Uranus": {
+        name: "Uranus", typ: "Eisriese", durchmesser: "51.118 km (Äquator)", masse: "8,681 &times; 10<sup>25</sup> kg (ca. 14,5 Erdmassen)",
+        entfernungSonne: "2,871 Mrd. km", umlaufzeitSonne: "84 Erdjahre", rotationsperiode: "17h 14min (retrograd)", monde: "27 (Titania, Oberon u.a.)",
+        besonderheiten: "Fast 98° Achsneigung ('rollt'); bläulich-grün durch Methan."
+    },
+    "Neptun": {
+        name: "Neptun", typ: "Eisriese", durchmesser: "49.528 km (Äquator)", masse: "1,024 &times; 10<sup>26</sup> kg (ca. 17 Erdmassen)",
+        entfernungSonne: "4,495 Mrd. km", umlaufzeitSonne: "164,8 Erdjahre", rotationsperiode: "16h 6min", monde: "14 (Triton u.a.)",
+        besonderheiten: "Stärkste Winde im Sonnensystem; tiefblaue Farbe durch Methan."
+    }
+  };
+
+  // Sonne erstellen
+  const sunGeometry = new THREE.SphereGeometry(5, 64, 64);
+  const sunMaterial = new THREE.MeshBasicMaterial({ color: 0xffff00, map: createSunTexture() });
+  const sun = new THREE.Mesh(sunGeometry, sunMaterial);
+  sun.name = "Sonne"; // Wichtig für Klick-Interaktion
+  scene.add(sun);
+  
+  function createSunTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext('2d');
+    const gradient = context.createRadialGradient(128, 128, 20, 128, 128, 128);
+    gradient.addColorStop(0, 'rgba(255,255,0,1)');
+    gradient.addColorStop(0.2, 'rgba(255,200,0,1)');
+    gradient.addColorStop(0.8, 'rgba(255,100,0,0.8)');
+    gradient.addColorStop(1, 'rgba(255,150,0,0.5)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 500; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const r = Math.random() * 2;
+        context.fillStyle = `rgba(${Math.random()*50 + 150}, ${Math.random()*50 + 50}, 0, ${Math.random()*0.5 + 0.3})`;
+        context.beginPath();
+        context.arc(x, y, r, 0, Math.PI * 2);
+        context.fill();
+    }
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  const orbitalPeriodsEarthYears = {
+    "Merkur": 0.240846, "Venus": 0.615198, "Erde": 1.0, "Mars": 1.88082,
+    "Jupiter": 11.862, "Saturn": 29.4571, "Uranus": 84.0205, "Neptun": 164.8
+  };
+  const K_SPEED_CONSTANT = 0.0824;
+  let simulationTimeScale = 1.0;
+
+  const planetsData = [
+    { name: "Merkur", size: 0.38, distance: 10, color: 0xaaaaaa, orbitalPeriod: orbitalPeriodsEarthYears["Merkur"] },
+    { name: "Venus", size: 0.95, distance: 15, color: 0xffcc99, orbitalPeriod: orbitalPeriodsEarthYears["Venus"] },
+    { name: "Erde", size: 1, distance: 20, color: 0x3399ff, orbitalPeriod: orbitalPeriodsEarthYears["Erde"] },
+    { name: "Mars", size: 0.53, distance: 25, color: 0xff6633, orbitalPeriod: orbitalPeriodsEarthYears["Mars"] },
+    { name: "Jupiter", size: 2.8, distance: 38, color: 0xffcc66, orbitalPeriod: orbitalPeriodsEarthYears["Jupiter"] },
+    { name: "Saturn", size: 2.3, distance: 50, color: 0xffddaa, orbitalPeriod: orbitalPeriodsEarthYears["Saturn"], hasRing: true },
+    { name: "Uranus", size: 1.8, distance: 62, color: 0x66ccff, orbitalPeriod: orbitalPeriodsEarthYears["Uranus"] },
+    { name: "Neptun", size: 1.7, distance: 72, color: 0x3366ff, orbitalPeriod: orbitalPeriodsEarthYears["Neptun"] }
+  ];
+
+  const planetObjects = [];
+  const clickableObjects = [sun]; // Array für Raycasting
+
+  planetsData.forEach(data => {
+    const material = new THREE.MeshStandardMaterial({ color: data.color, roughness: 0.8, metalness: 0.1 });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(data.size, 32, 32), material);
+    mesh.position.x = data.distance;
+    mesh.name = data.name;
+    scene.add(mesh);
+    clickableObjects.push(mesh);
+
+    if (data.hasRing) {
+      const ringMaterial = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, side: THREE.DoubleSide, transparent: true, opacity: 0.6, roughness: 0.9 });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(data.size * 1.3, data.size * 2.0, 64), ringMaterial);
+      ring.rotation.x = Math.PI / 2.2;
+      mesh.add(ring);
+    }
+
+    const orbitPathPoints = [];
+    const segments = 128;
+    for (let i = 0; i <= segments; i++) {
+      const theta = (i / segments) * Math.PI * 2;
+      orbitPathPoints.push(new THREE.Vector3(Math.cos(theta) * data.distance, 0, Math.sin(theta) * data.distance));
+    }
+    const orbitGeometry = new THREE.BufferGeometry().setFromPoints(orbitPathPoints);
+    const orbitLine = new THREE.Line(orbitGeometry, new THREE.LineBasicMaterial({ color: 0x444444, transparent: true, opacity: 0.3 }));
+    scene.add(orbitLine);
+
+    const calculatedSpeed = K_SPEED_CONSTANT / data.orbitalPeriod;
+    planetObjects.push({ mesh, angle: Math.random() * Math.PI * 2, speed: calculatedSpeed, distance: data.distance, name: data.name });
+  });
+
+  // Kuipergürtel
+  const kuiperBeltParticles = 20000;
+  const kuiperBeltInnerRadius = 80;
+  const kuiperBeltOuterRadius = 140;
+  const kuiperBeltHeight = 10;
+  const kuiperParticlesGeometry = new THREE.BufferGeometry();
+  const kuiperPositions = [];
+  for (let i = 0; i < kuiperBeltParticles; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = kuiperBeltInnerRadius + Math.random() * (kuiperBeltOuterRadius - kuiperBeltInnerRadius);
+    kuiperPositions.push(Math.cos(angle) * radius, (Math.random() - 0.5) * kuiperBeltHeight, Math.sin(angle) * radius);
+  }
+  kuiperParticlesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(kuiperPositions, 3));
+  const kuiperMaterial = new THREE.PointsMaterial({ color: 0x77aadd, size: 0.2, transparent: true, opacity: 0.4, sizeAttenuation: true });
+  const kuiperBelt = new THREE.Points(kuiperParticlesGeometry, kuiperMaterial);
+  scene.add(kuiperBelt);
+
+  // Oortsche Wolke
+  const oortCloudParticles = 15000;
+  const oortCloudInnerRadius = 280;
+  const oortCloudOuterRadius = 500;
+  const oortParticlesGeometry = new THREE.BufferGeometry();
+  const oortPositions = [];
+  for (let i = 0; i < oortCloudParticles; i++) {
+    const radius = oortCloudInnerRadius + Math.random() * (oortCloudOuterRadius - oortCloudInnerRadius);
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos((Math.random() * 2) - 1);
+    oortPositions.push(radius * Math.sin(phi) * Math.cos(theta), radius * Math.sin(phi) * Math.sin(theta), radius * Math.cos(phi));
+  }
+  oortParticlesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(oortPositions, 3));
+  const oortMaterial = new THREE.PointsMaterial({ color: 0xaabbcc, size: 0.3, transparent: true, opacity: 0.5, sizeAttenuation: true });
+  const oortCloud = new THREE.Points(oortParticlesGeometry, oortMaterial);
+  scene.add(oortCloud);
+
+  // Steuerungs-Panel
+  const controlsDiv = document.createElement('div');
+  controlsDiv.id = 'controlsPanel';
+  controlsDiv.className = 'info-panel';
+  controlsDiv.innerHTML = `
+    <button id="closeControlsPanel" class="close-button" title="Schließen">&times;</button>
+    <h3>Sonnensystem Simulation</h3>
+    <label for="timeScaleSlider">Zeitskala:</label>
+    <input type="range" id="timeScaleSlider" min="0.1" max="10" step="0.1" value="${simulationTimeScale}">
+    <span id="timeScaleValue">${simulationTimeScale.toFixed(1)}x</span>
+    <p>Diese Simulation zeigt Planeten mit proportionalen Umlaufgeschwindigkeiten.</p>
+    <p><b>Tippen/Klicken Sie auf Sonne oder Planeten</b> für Detailinformationen.</p>
+    <p><b>Kuipergürtel:</b> Ringförmige Ansammlung jenseits von Neptun (hellblaue Partikel).</p>
+    <p><b>Oortsche Wolke:</b> Diffuse Hülle weit außerhalb (grau-blaue Partikel).</p>
+  `;
+  document.body.appendChild(controlsDiv);
+
+  const timeScaleSlider = document.getElementById('timeScaleSlider');
+  const timeScaleValue = document.getElementById('timeScaleValue');
+  timeScaleSlider.addEventListener('input', (event) => {
+    simulationTimeScale = parseFloat(event.target.value);
+    timeScaleValue.textContent = `${simulationTimeScale.toFixed(1)}x`;
+  });
+
+  document.getElementById('closeControlsPanel').addEventListener('click', () => {
+    controlsDiv.style.display = 'none';
+  });
+
+  // Raycaster für Klick- und Touch-Interaktion
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const celestialInfoPanel = document.getElementById('celestialInfoPanel');
+
+  // *** VERBESSERUNG FÜR MOBILGERÄTE ***
+  // Diese Funktion verarbeitet sowohl Maus-Klicks als auch Touch-Eingaben.
+  function handleInteraction(event) {
+    // Verhindert Standard-Touch-Verhalten wie Scrollen der Seite
+    if (event.type === 'touchstart') {
+        event.preventDefault();
+    }
+
+    // Ermittelt die Koordinaten aus dem korrekten Event-Objekt
+    const touch = (event.type === 'touchstart') ? event.touches[0] : event;
+    pointer.x = (touch.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = - (touch.clientY / window.innerHeight) * 2 + 1;
+
+    // Führt das Raycasting durch
+    raycaster.setFromCamera(pointer, camera);
+    const intersects = raycaster.intersectObjects(clickableObjects);
+
+    if (intersects.length > 0) {
+      const selectedObject = intersects[0].object;
+      const info = celestialBodyInfoStore[selectedObject.name];
+
+      if (info) {
+        document.getElementById('celestialName').textContent = info.name;
+        document.getElementById('celestialType').innerHTML = info.typ;
+        document.getElementById('celestialDiameter').innerHTML = info.durchmesser;
+        document.getElementById('celestialMass').innerHTML = info.masse;
+        
+        const distSunRow = document.getElementById('distanceSunRow');
+        const orbitalPeriodRow = document.getElementById('orbitalPeriodRow');
+        const moonsRow = document.getElementById('moonsRow');
+
+        if (selectedObject.name === "Sonne") {
+            distSunRow.style.display = 'none';
+            orbitalPeriodRow.querySelector('strong').textContent = "Umlaufzeit um galakt. Zentrum:";
+            moonsRow.style.display = 'none';
+        } else {
+            distSunRow.style.display = 'block';
+            orbitalPeriodRow.querySelector('strong').textContent = "Umlaufzeit um die Sonne:";
+            moonsRow.style.display = 'block';
+            document.getElementById('celestialDistanceSun').innerHTML = info.entfernungSonne;
+            document.getElementById('celestialMoons').innerHTML = info.monde;
+        }
+        
+        document.getElementById('celestialOrbitalPeriodSun').innerHTML = info.umlaufzeitSonne;
+        document.getElementById('celestialRotationPeriod').innerHTML = info.rotationsperiode;
+        document.getElementById('celestialNotes').innerHTML = info.besonderheiten;
+        
+        celestialInfoPanel.style.display = 'block';
+      }
+    }
+  }
+
+  // Fügt Listener für Klick (Desktop) und Touch (Mobil) hinzu
+  renderer.domElement.addEventListener('click', handleInteraction, false);
+  renderer.domElement.addEventListener('touchstart', handleInteraction, false);
+
+  document.getElementById('closeCelestialInfo').addEventListener('click', () => {
+    celestialInfoPanel.style.display = 'none';
+  });
+
+  // Animationsschleife
+  function animate() {
+    requestAnimationFrame(animate);
+    const scaledTimeFactor = simulationTimeScale * 0.1;
+
+    sun.rotation.y += 0.0005 * scaledTimeFactor * 10;
+
+    planetObjects.forEach(p => {
+      p.angle += p.speed * scaledTimeFactor;
+      p.mesh.position.x = Math.cos(p.angle) * p.distance;
+      p.mesh.position.z = Math.sin(p.angle) * p.distance;
+      p.mesh.rotation.y += 0.005 * scaledTimeFactor * 10;
+    });
+
+    if (kuiperBelt) {
+      kuiperBelt.rotation.y += 0.00005 * scaledTimeFactor * 10;
+    }
+    if (oortCloud) {
+      oortCloud.rotation.x += 0.00001 * scaledTimeFactor * 10;
+      oortCloud.rotation.y += 0.00002 * scaledTimeFactor * 10;
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  animate(); // Startet die Animationsschleife
+
+  // Fenstergrößenanpassung
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+  });
+}
+</script>
+</body>
+</html>
