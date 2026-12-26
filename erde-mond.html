@@ -1,229 +1,473 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fotorealistische 3D Erde & Mond Simulation</title>
-    <style>
-        body { margin: 0; overflow: hidden; background-color: #000; color: #fff; font-family: sans-serif; }
-        canvas { display: block; }
-        #info {
-            position: absolute;
-            top: 10px;
-            width: 100%;
-            text-align: center;
-            z-index: 100;
-            display:block;
-            padding: 10px;
-            background-color: rgba(0,0,0,0.5);
-            border-radius: 10px;
-        }
-        #loading-screen {
-            position: fixed;
-            z-index: 2000;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: #000;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            flex-direction: column;
-            font-size: 1.2em;
-        }
-        .loader {
-          border: 4px solid #444;
-          border-radius: 50%;
-          border-top: 4px solid #50e3c2;
-          width: 25px;
-          height: 25px;
-          animation: spin 1.5s linear infinite;
-          margin: 20px auto 0 auto;
-        }
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HQ 3D Erde & Mond Simulation – Satellitentexturen</title>
+  <style>
+    :root {
+      --phi: 1.6180339887;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #020408;
+      color: #f0f6fc;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      line-height: var(--phi);
+    }
+    canvas { display: block; }
+    #info {
+      position: absolute;
+      top: 21px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 21px;
+      background-color: rgba(13, 17, 23, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 13px;
+      font-size: 13px;
+      z-index: 100;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 8px 21px rgba(0, 0, 0, 0.5);
+    }
+    #controls {
+      position: absolute;
+      bottom: 21px;
+      left: 21px;
+      padding: 13px 21px;
+      background-color: rgba(13, 17, 23, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 13px;
+      font-size: 13px;
+      width: 233px; /* Fibonacci */
+      z-index: 100;
+      box-shadow: 0 8px 21px rgba(0, 0, 0, 0.5);
+    }
+    #controls label {
+      display: block;
+      margin-bottom: 5px;
+      color: #cbd5e1;
+    }
+    #controls input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+    .cam-buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .cam-buttons button {
+      flex: 1;
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.382);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.236s ease;
+    }
+    .cam-buttons button:hover {
+      background: rgba(56, 189, 248, 0.3);
+    }
+    #loading-screen {
+      position: fixed;
+      z-index: 2000;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #020408;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      font-size: 14px;
+      transition: opacity 0.618s ease;
+    }
+    .loader {
+      border: 3px solid #1e293b;
+      border-radius: 50%;
+      border-top: 3px solid #38bdf8;
+      width: 34px; /* Fibonacci */
+      height: 34px;
+      animation: spin 1.0s linear infinite;
+      margin-bottom: 13px;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
 </head>
 <body>
 
-    <div id="loading-screen">
-        <div class="loader"></div>
-        <p style="margin-top: 20px;">Lade hochauflösende Texturen...</p>
-    </div>
+  <div id="loading-screen">
+    <div class="loader"></div>
+    <p>Lade HQ-Satellitentexturen (2K Erde &amp; Mond)...</p>
+  </div>
 
-    <div id="info" style="visibility: hidden;">
-        Fotorealistische 3D Erde & Mond Simulation
-    </div>
+  <div id="info">
+    HQ 3D Erde &amp; Mond – Satelliten-Relief, Tag/Nacht &amp; &Phi;-Geometrie
+  </div>
 
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  <div id="controls">
+    <label for="speedSlider">Animationsgeschwindigkeit: <strong id="speedValue">1.0x</strong></label>
+    <input type="range" id="speedSlider" min="0" max="5" step="0.1" value="1.0">
+    <div class="cam-buttons">
+      <button id="focusSystem">Gesamt</button>
+      <button id="focusEarth">Erde HQ</button>
+      <button id="focusMoon">Mond HQ</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const GOLDEN_ANGLE = Math.PI * 2 * (1 - 1 / PHI);
+
+    let camera, scene, renderer, controls;
+    let earthGroup, earth, clouds, moonOrbitGroup, moon;
+    let focusTarget = 'system'; // 'system' | 'earth' | 'moon'
+    let timeScale = 1.0;
+
+    const SIZES = { earth: 5, moon: 1.36 };
+    const DISTANCES = { earthMoon: 21 }; // Fibonacci
+    const SPEEDS = { earthRotation: 0.0022, moonOrbit: 0.18, cloudRotation: 0.0031 };
+    const EARTH_TILT = 23.44 * (Math.PI / 180);
+    const MOON_ORBIT_INCLINATION = 5.14 * (Math.PI / 180);
+    const SUN_DIRECTION = new THREE.Vector3(34, 8, 21).normalize();
+
+    const loadingScreen = document.getElementById('loading-screen');
+    const loadingManager = new THREE.LoadingManager();
+
+    loadingManager.onLoad = () => {
+      loadingScreen.style.opacity = '0';
+      setTimeout(() => { loadingScreen.style.display = 'none'; }, 618);
+    };
+
+    loadingManager.onError = (url) => {
+      console.warn('Textur konnte nicht geladen werden, verwende Fallback:', url);
+      loadingScreen.style.display = 'none';
+    };
+
+    const textureLoader = new THREE.TextureLoader(loadingManager);
+    textureLoader.setCrossOrigin('anonymous');
+
+    // Offizielles Three.js GitHub-Raw-CDN mit CORS-Header und echten 2K/1K Planetentexturen
+    const HQ_TEX_URL = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/';
+
+    function loadHQTexture(filename, isSRGB = false) {
+      const tex = textureLoader.load(`${HQ_TEX_URL}${filename}`);
+      tex.anisotropy = 16; // Maximale Schärfe bei flachen Blickwinkeln
+      if (isSRGB) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+      }
+      return tex;
+    }
+
+    // Sternenhimmel auf Fibonacci-Kugel (4181 Sterne)
+    function createStarfield() {
+      const starCount = 4181;
+      const positions = new Float32Array(starCount * 3);
+      const colors = new Float32Array(starCount * 3);
+
+      for (let i = 0; i < starCount; i++) {
+        const y = 1 - (i / (starCount - 1)) * 2;
+        const rXZ = Math.sqrt(1 - y * y);
+        const theta = i * GOLDEN_ANGLE;
+        const dist = 377 + (i % 233);
+
+        positions[i * 3] = dist * rXZ * Math.cos(theta);
+        positions[i * 3 + 1] = dist * y;
+        positions[i * 3 + 2] = dist * rXZ * Math.sin(theta);
+
+        // Dezente Sternfarben (bläulich-weiß bis warmweiß)
+        const tint = (i % 13) / 13;
+        colors[i * 3] = 0.85 + tint * 0.15;
+        colors[i * 3 + 1] = 0.88 + tint * 0.10;
+        colors[i * 3 + 2] = 1.0 - tint * 0.18;
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: 0.9,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        sizeAttenuation: true
+      });
+      return new THREE.Points(geom, mat);
+    }
+
+    function init() {
+      scene = new THREE.Scene();
+
+      // Kamera-FOV (52.6°) und Fibonacci-Position (13, 21, 34)
+      camera = new THREE.PerspectiveCamera(52.6, window.innerWidth / window.innerHeight, 0.1, 1500);
+      camera.position.set(13, 21, 34);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.body.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.minDistance = 6.5;
+      controls.maxDistance = 144;
+
+      scene.add(createStarfield());
+
+      // Sonnenlicht mit Schattenwurf (für Finsternisse & realistische Krater-Schatten)
+      const sunLight = new THREE.DirectionalLight(0xfffdf8, 3.4);
+      sunLight.position.copy(SUN_DIRECTION).multiplyScalar(55);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 10;
+      sunLight.shadow.camera.far = 120;
+      const d = 30;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      // Dezentes Erdschein-/Weltall-Streulicht, damit die Nachtseite plastisch bleibt
+      const ambientLight = new THREE.AmbientLight(0x1e293b, 0.25);
+      scene.add(ambientLight);
+
+      // HQ-Texturen laden
+      const earthMap = loadHQTexture('earth_atmos_2048.jpg', true);
+      const earthNormal = loadHQTexture('earth_normal_2048.jpg', false);
+      const earthSpecular = loadHQTexture('earth_specular_2048.jpg', false);
+      const earthLights = loadHQTexture('earth_lights_2048.png', true);
+      const earthClouds = loadHQTexture('earth_clouds_1024.png', true);
+      const moonMap = loadHQTexture('moon_1024.jpg', true);
+      const moonBump = loadHQTexture('moon_1024.jpg', false);
+
+      // Erdgruppe (23,44° Achsneigung)
+      earthGroup = new THREE.Group();
+      earthGroup.rotation.z = EARTH_TILT;
+      scene.add(earthGroup);
+
+      // Hochdetailliertes MeshPhongMaterial mit Ozean-Specular & Tag/Nacht-Lichter-Shader
+      const earthMaterial = new THREE.MeshPhongMaterial({
+        map: earthMap,
+        normalMap: earthNormal,
+        normalScale: new THREE.Vector2(1.15, 1.15),
+        specularMap: earthSpecular,
+        specular: new THREE.Color(0x4a7c9b),
+        shininess: 28
+      });
+
+      // Eigener Shader-Hook: Städtenetz leuchtet nur auf der Nachtseite der Erde
+      earthMaterial.onBeforeCompile = (shader) => {
+        shader.uniforms.uNightMap = { value: earthLights };
+        shader.uniforms.uSunDir = { value: SUN_DIRECTION };
+
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             varying vec3 vWorldNormal;`
+          )
+          .replace(
+            '#include <worldpos_vertex>',
+            `#include <worldpos_vertex>
+             vWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+          );
+
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             uniform sampler2D uNightMap;
+             uniform vec3 uSunDir;
+             varying vec3 vWorldNormal;`
+          )
+          .replace(
+            '#include <dithering_fragment>',
+            `float sunDot = dot(normalize(vWorldNormal), normalize(uSunDir));
+             float nightFactor = smoothstep(0.15, -0.25, sunDot);
+             vec3 cityLights = texture2D(uNightMap, vMapUv).rgb * vec3(1.15, 0.85, 0.45) * 1.4;
+             gl_FragColor.rgb += cityLights * nightFactor;
+             #include <dithering_fragment>`
+          );
+      };
+
+      earth = new THREE.Mesh(new THREE.SphereGeometry(SIZES.earth, 128, 128), earthMaterial);
+      earth.castShadow = true;
+      earth.receiveShadow = true;
+      earthGroup.add(earth);
+
+      // Dynamischer Wolkenlayer
+      clouds = new THREE.Mesh(
+        new THREE.SphereGeometry(SIZES.earth * 1.012, 128, 128),
+        new THREE.MeshPhongMaterial({
+          map: earthClouds,
+          alphaMap: earthClouds,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false
+        })
+      );
+      earthGroup.add(clouds);
+
+      // Atmosphären-Halo (Rayleigh-Streulicht am Planetenrand)
+      const atmosphere = new THREE.Mesh(
+        new THREE.SphereGeometry(SIZES.earth * 1.042, 96, 96),
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uSunDir: { value: SUN_DIRECTION }
+          },
+          vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vWorldNormal;
+            void main() {
+              vNormal = normalize(normalMatrix * normal);
+              vWorldNormal = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
-        }
-    </script>
+          `,
+          fragmentShader: `
+            uniform vec3 uSunDir;
+            varying vec3 vNormal;
+            varying vec3 vWorldNormal;
+            void main() {
+              float rim = clamp(0.62 + dot(vNormal, vec3(0.0, 0.0, 1.0)), 0.0, 1.0);
+              float daySide = smoothstep(-0.35, 0.45, dot(vWorldNormal, normalize(uSunDir)));
+              float intensity = pow(rim, 3.6) * (0.25 + 0.75 * daySide);
+              gl_FragColor = vec4(0.28, 0.65, 1.0, 0.85) * intensity;
+            }
+          `,
+          blending: THREE.AdditiveBlending,
+          side: THREE.BackSide,
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      earthGroup.add(atmosphere);
 
-    <script type="module">
-        import * as THREE from 'three';
-        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      // Eigenständiges Mond-System mit 5,14° Bahnneigung & 128x128 High-Poly-Geometrie
+      moonOrbitGroup = new THREE.Group();
+      moonOrbitGroup.rotation.z = MOON_ORBIT_INCLINATION;
+      scene.add(moonOrbitGroup);
 
-        let camera, scene, renderer, controls;
-        let earth, clouds, moon;
+      const moonMaterial = new THREE.MeshStandardMaterial({
+        map: moonMap,
+        bumpMap: moonBump,
+        bumpScale: 0.065,
+        roughness: 0.92,
+        metalness: 0.0
+      });
 
-        // --- Lade-Manager ---
-        const loadingManager = new THREE.LoadingManager();
-        const loadingScreen = document.getElementById('loading-screen');
-        const infoDiv = document.getElementById('info');
-        loadingManager.onLoad = () => {
-            loadingScreen.style.display = 'none';
-            infoDiv.style.visibility = 'visible';
-        };
-        loadingManager.onError = (url) => {
-            console.error('Fehler beim Laden von:', url);
-            const loadingText = document.querySelector('#loading-screen p');
-            loadingText.innerHTML = `Fehler beim Laden von ${url}.<br>Dies deutet auf ein Netzwerkproblem oder eine Server-Blockade hin.`;
-        };
-        
-        // --- Konstanten ---
-        const textureLoader = new THREE.TextureLoader(loadingManager);
-        const SIZES = { earth: 5, moon: 1.35 };
-        const DISTANCES = { earthMoon: 20 };
-        const SPEEDS = { earthRotation: 0.001, moonOrbit: 0.002, cloudRotation: 0.0005 };
-        const TILT = 23.4 * (Math.PI / 180);
-        const textureBaseUrl = 'https://threejs.org/examples/textures/planets/';
+      moon = new THREE.Mesh(new THREE.SphereGeometry(SIZES.moon, 128, 128), moonMaterial);
+      moon.castShadow = true;
+      moon.receiveShadow = true;
+      moonOrbitGroup.add(moon);
 
-        function init() {
-            // --- Szene ---
-            scene = new THREE.Scene();
+      // Dezente Mond-Umlaufbahn
+      const orbitPoints = new THREE.EllipseCurve(0, 0, DISTANCES.earthMoon, DISTANCES.earthMoon, 0, 2 * Math.PI, false, 0).getPoints(144);
+      const moonOrbitLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(orbitPoints),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.236 })
+      );
+      moonOrbitLine.rotation.x = Math.PI / 2;
+      moonOrbitGroup.add(moonOrbitLine);
 
-            // --- Kamera ---
-            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-            camera.position.set(10, 15, 30);
+      // UI-Steuerung
+      const speedSlider = document.getElementById('speedSlider');
+      const speedValue = document.getElementById('speedValue');
+      speedSlider.addEventListener('input', (e) => {
+        timeScale = parseFloat(e.target.value);
+        speedValue.textContent = `${timeScale.toFixed(1)}x`;
+      });
 
-            // --- Renderer ---
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            document.body.appendChild(renderer.domElement);
+      document.getElementById('focusSystem').addEventListener('click', () => {
+        focusTarget = 'system';
+        controls.target.set(0, 0, 0);
+        camera.position.set(13, 21, 34);
+      });
 
-            // --- Steuerung ---
-            controls = new OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.minDistance = 8;
-            controls.maxDistance = 100;
+      document.getElementById('focusEarth').addEventListener('click', () => {
+        focusTarget = 'earth';
+        controls.target.set(0, 0, 0);
+        camera.position.set(8, 5, 13);
+      });
 
-            // --- Licht ---
-            const sunLight = new THREE.DirectionalLight(0xffffff, 4.0);
-            sunLight.position.set(20, 5, 10);
-            scene.add(sunLight);
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
-            scene.add(ambientLight);
+      document.getElementById('focusMoon').addEventListener('click', () => {
+        focusTarget = 'moon';
+      });
 
-            // --- Erde (im Mittelpunkt) ---
-            const earthMaterial = new THREE.MeshStandardMaterial({
-                map: textureLoader.load(`${textureBaseUrl}earth_atmos_4096.jpg`),
-                normalMap: textureLoader.load(`${textureBaseUrl}earth_normal_4096.jpg`),
-                normalScale: new THREE.Vector2(1, 1),
-                metalness: 0.0,
-                roughness: 0.7,
-                emissiveMap: textureLoader.load(`${textureBaseUrl}earth_night_4096.jpg`),
-                emissive: new THREE.Color(0xffffdd),
-                emissiveIntensity: 0.8
-            });
-            earth = new THREE.Mesh(new THREE.SphereGeometry(SIZES.earth, 128, 128), earthMaterial);
-            earth.name = "earth";
-            earth.rotation.z = TILT;
-            scene.add(earth);
+      window.addEventListener('resize', onWindowResize);
+      animate();
+    }
 
-            // --- Wolken ---
-            clouds = new THREE.Mesh(
-                new THREE.SphereGeometry(SIZES.earth * 1.01, 128, 128),
-                new THREE.MeshStandardMaterial({
-                    map: textureLoader.load(`${textureBaseUrl}earth_clouds_4096.png`),
-                    transparent: true,
-                    opacity: 0.8,
-                    blending: THREE.AdditiveBlending,
-                    depthWrite: false
-                })
-            );
-            earth.add(clouds);
-            
-            // --- Atmosphäre ---
-            const atmosphere = new THREE.Mesh(
-                new THREE.SphereGeometry(SIZES.earth * 1.04, 128, 128),
-                new THREE.ShaderMaterial({
-                    vertexShader: `
-                        varying vec3 vNormal;
-                        void main() {
-                            vNormal = normalize( normalMatrix * normal );
-                            gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-                        }
-                    `,
-                    fragmentShader: `
-                        varying vec3 vNormal;
-                        void main() {
-                            float intensity = pow( 0.6 - dot( vNormal, vec3( 0.0, 0.0, 1.0 ) ), 4.0 );
-                            gl_FragColor = vec4( 0.3, 0.6, 1.0, 1.0 ) * intensity;
-                        }
-                    `,
-                    blending: THREE.AdditiveBlending,
-                    side: THREE.BackSide,
-                    transparent: true
-                })
-            );
-            earth.add(atmosphere);
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
 
-            // --- Mond ---
-            const moonMaterial = new THREE.MeshStandardMaterial({
-                map: textureLoader.load(`${textureBaseUrl}moon_1024.jpg`),
-                displacementMap: textureLoader.load(`${textureBaseUrl}moon_displ_1024.jpg`),
-                displacementScale: 0.15,
-                roughness: 0.9,
-                metalness: 0.0
-            });
-            moon = new THREE.Mesh(new THREE.SphereGeometry(SIZES.moon, 128, 128), moonMaterial);
-            moon.name = "moon";
-            earth.add(moon);
+    const clock = new THREE.Clock();
+    const moonWorldPos = new THREE.Vector3();
 
-            // --- Mond-Umlaufbahn ---
-            const moonOrbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.EllipseCurve(0, 0, DISTANCES.earthMoon, DISTANCES.earthMoon, 0, 2 * Math.PI, false, 0).getPoints(100)), new THREE.LineBasicMaterial({ color: 0x777777 }));
-            moonOrbitLine.rotation.x = Math.PI / 2;
-            earth.add(moonOrbitLine);
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
 
-            // --- Event Listener ---
-            window.addEventListener('resize', onWindowResize);
-            
-            // --- Start ---
-            animate();
-        }
+      // Eigenrotation der Erde und leicht schnellere Wolkendrift
+      earth.rotation.y += SPEEDS.earthRotation * timeScale * (delta * 60);
+      clouds.rotation.y += SPEEDS.cloudRotation * timeScale * (delta * 60);
 
-        function onWindowResize() {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        }
+      // Mond-Umlaufbahn & gebundene Rotation (zeigt immer dieselbe Seite zur Erde)
+      const elapsed = clock.getElapsedTime();
+      moon.userData.angle = (moon.userData.angle || 0) + SPEEDS.moonOrbit * delta * timeScale;
+      const angle = moon.userData.angle;
 
-        const clock = new THREE.Clock();
-        function animate() {
-            requestAnimationFrame(animate);
-            const elapsedTime = clock.getElapsedTime();
+      moon.position.x = Math.sin(angle) * DISTANCES.earthMoon;
+      moon.position.z = Math.cos(angle) * DISTANCES.earthMoon;
+      moon.rotation.y = angle + Math.PI;
 
-            // Erdrotation & Wolkenrotation
-            earth.rotation.y += SPEEDS.earthRotation;
-            clouds.rotation.y += SPEEDS.cloudRotation;
+      // Kamera-Fokus auf den Mond, falls ausgewählt
+      if (focusTarget === 'moon') {
+        moon.getWorldPosition(moonWorldPos);
+        controls.target.lerp(moonWorldPos, 0.1);
+        const desiredCamPos = moonWorldPos.clone().add(new THREE.Vector3(3.4, 2.1, 5.5));
+        camera.position.lerp(desiredCamPos, 0.08);
+      }
 
-            // Mond-Umlaufbahn um die Erde
-            moon.position.x = Math.sin(elapsedTime * SPEEDS.moonOrbit) * DISTANCES.earthMoon;
-            moon.position.z = Math.cos(elapsedTime * SPEEDS.moonOrbit) * DISTANCES.earthMoon;
-            
-            controls.update();
-            renderer.render(scene, camera);
-        }
+      controls.update();
+      renderer.render(scene, camera);
+    }
 
-        init();
-    </script>
+    init();
+  </script>
 </body>
 </html>

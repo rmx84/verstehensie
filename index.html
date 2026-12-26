@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>verstehensie – Interaktive 3D-Simulationen</title>
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
+  <style>
+    :root {
+      --phi: 1.6180339887;
+      --inv-phi: 0.6180339887;
+      --gold-minor: 0.3819660113;
+    }
+
+    body {
+      margin: 0;
+      background: linear-gradient(137.5deg, #f0f4f8 0%, #d9e2ec 61.8%, #bcccdc 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow-x: hidden;
+      color: #243b53;
+      min-height: 100vh;
+      line-height: var(--phi);
+    }
+
+    #thin-guide-rope {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 5px;
+      background-color: #1f2933;
+      z-index: 997;
+      transition: height 1.0s cubic-bezier(0.382, 0, 0.236, 1);
+    }
+
+    #menu-block-in-rope {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 233px;
+      padding: 21px 13px 13px 13px;
+      background-color: #2b3035;
+      background-image:
+        repeating-linear-gradient(
+          50deg,
+          transparent 0, transparent 3px,
+          rgba(0, 123, 255, 0.25) 3px,
+          rgba(0, 123, 255, 0.25) 5px,
+          transparent 5px, transparent 18px
+        ),
+        repeating-linear-gradient(
+          50deg,
+          transparent 0, transparent 1px,
+          rgba(102, 102, 102, 0.3) 1px,
+          rgba(102, 102, 102, 0.3) 4px,
+          transparent 4px, transparent 12px
+        ),
+        repeating-linear-gradient(
+          50deg,
+          rgba(0, 0, 0, 0.3) 0,
+          rgba(0, 0, 0, 0.3) 3px,
+          transparent 3px, transparent 9px
+        );
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.5), 0 8px 21px rgba(0,0,0,0.25);
+      border-radius: 13px;
+      z-index: 998;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: top 1.0s cubic-bezier(0.382, 0, 0.236, 1),
+                  opacity 0.382s ease-out 0.618s,
+                  visibility 0s 1.0s;
+    }
+
+    #menu-block-in-rope.visible-block {
+      opacity: 1;
+      visibility: visible;
+      transition: top 1.0s cubic-bezier(0.382, 0, 0.236, 1),
+                  opacity 0.382s ease-out,
+                  visibility 0s 0s;
+    }
+
+    #anchor-image {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 55px;
+      height: 89px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      cursor: pointer;
+      z-index: 1000;
+      opacity: 1;
+      transition: top 1.0s cubic-bezier(0.618, 0.04, 0.98, 0.335),
+                  opacity 0.382s ease-out 0.618s;
+    }
+
+    .menu-item-link {
+      width: 92%;
+      padding: 13px 8px;
+      margin-bottom: 13px;
+      background-color: rgba(65, 72, 80, 0.92);
+      color: #f0f4f8;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.382;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+      text-decoration: none;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(-21px) scale(0.92);
+      transition: opacity 0.382s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                  transform 0.382s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                  background-color 0.236s ease;
+    }
+
+    .menu-item-link:last-child {
+      margin-bottom: 0;
+    }
+
+    .menu-item-link.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .menu-item-link:hover {
+      background-color: rgba(95, 108, 122, 0.98);
+      transform: scale(1.038);
+    }
+
+    .section {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 38.2vh;
+      box-sizing: border-box;
+      text-align: center;
+    }
+
+    .hint-text {
+      font-size: 13px;
+      color: #627d98;
+      letter-spacing: 0.05em;
+      opacity: 0.618;
+      user-select: none;
+      transition: opacity 0.382s ease-out;
+    }
+
+    .hint-text.hidden-hint {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="thin-guide-rope"></div>
+  <img id="anchor-image" src="anker.png" alt="Dunkler Schiffsanker mit geknotetem Tau" title="Menü öffnen">
+  <nav id="menu-block-in-rope" aria-label="Hauptnavigation"></nav>
+
+  <main id="home" class="section">
+    <p id="center-hint" class="hint-text">Klicke oben auf den Anker, um die Simulationen auszuwerfen.</p>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const PHI = 1.6180339887;
+      const GOLD_MINOR = 1 - (1 / PHI);
+
+      const anchorImage = document.getElementById('anchor-image');
+      const thinGuideRope = document.getElementById('thin-guide-rope');
+      const menuBlockInRope = document.getElementById('menu-block-in-rope');
+      const centerHint = document.getElementById('center-hint');
+
+      const ANCHOR_TOP_INITIAL = 13;
+      const ANCHOR_HEIGHT = 89;
+      const MENU_BLOCK_OFFSET_FROM_ANCHOR_BOTTOM = 13;
+      const ROPE_CONNECTION_OFFSET_Y = 8;
+
+      const ROPE_HEIGHT_INITIAL = ANCHOR_TOP_INITIAL + ROPE_CONNECTION_OFFSET_Y;
+      const MENU_BLOCK_TOP_INITIAL = ANCHOR_TOP_INITIAL + ANCHOR_HEIGHT - MENU_BLOCK_OFFSET_FROM_ANCHOR_BOTTOM;
+
+      const menuData = [
+        { text: "Startseite", href: "#home" },
+        { text: "3D Kohlenstoffatom – Bohrsches Modell", href: "kohlenstoff.html" },
+        { text: "3D Kohlenstoffatom – Orbitalmodell", href: "Kohlenstoff-Orbital.html" },
+        { text: "3D Sonnensystem & Oortsche Wolke", href: "universum.html" },
+        { text: "3D Erde & Mond Simulation", href: "erde-mond.html" }
+      ];
+
+      let menuItems = [];
+      let isMenuOpen = false;
+      let itemRevealTimeouts = [];
+      let menuBlockOpenTargetTop = 0;
+
+      function updateTargetTop() {
+        const menuBlockHeight = menuBlockInRope.offsetHeight || 233;
+        menuBlockOpenTargetTop = Math.max(21, (window.innerHeight * GOLD_MINOR) - (menuBlockHeight * GOLD_MINOR));
+      }
+
+      function createMenuItems() {
+        menuBlockInRope.innerHTML = '';
+        menuItems = [];
+        menuData.forEach((data, index) => {
+          const menuItem = document.createElement('a');
+          menuItem.classList.add('menu-item-link');
+          menuItem.href = data.href;
+          menuItem.textContent = data.text;
+          menuItem.dataset.index = index;
+
+          if (data.href.endsWith(".html")) {
+            menuItem.target = "_blank";
+            menuItem.rel = "noopener noreferrer";
+          }
+
+          menuItem.addEventListener('click', () => {
+            setTimeout(() => {
+              if (isMenuOpen) closeMenu();
+            }, 55);
+          });
+          menuBlockInRope.appendChild(menuItem);
+          menuItems.push(menuItem);
+        });
+
+        requestAnimationFrame(updateTargetTop);
+      }
+
+      function setupInitialPositions() {
+        thinGuideRope.style.transition = 'height 1.0s cubic-bezier(0.382, 0, 0.236, 1)';
+        anchorImage.style.top = `${ANCHOR_TOP_INITIAL}px`;
+        anchorImage.style.opacity = '1';
+        anchorImage.style.pointerEvents = 'auto';
+        anchorImage.style.cursor = 'pointer';
+
+        thinGuideRope.style.height = `${ROPE_HEIGHT_INITIAL}px`;
+
+        menuBlockInRope.style.top = `${MENU_BLOCK_TOP_INITIAL}px`;
+        menuBlockInRope.classList.remove('visible-block');
+        centerHint.classList.remove('hidden-hint');
+
+        menuItems.forEach(item => item.classList.remove('visible'));
+        isMenuOpen = false;
+        itemRevealTimeouts.forEach(clearTimeout);
+        itemRevealTimeouts = [];
+      }
+
+      function openMenu() {
+        if (isMenuOpen) return;
+        isMenuOpen = true;
+        updateTargetTop();
+
+        // Hinweistext in der Mitte transparent ausblenden
+        centerHint.classList.add('hidden-hint');
+
+        const anchorTargetFallTop = window.innerHeight - ANCHOR_HEIGHT + 8;
+
+        thinGuideRope.style.transition = 'height 1.0s cubic-bezier(0.618, 0.04, 0.98, 0.335)';
+        thinGuideRope.style.height = `${anchorTargetFallTop + ROPE_CONNECTION_OFFSET_Y}px`;
+
+        anchorImage.style.transition = 'top 1.0s cubic-bezier(0.618, 0.04, 0.98, 0.335), opacity 0.382s ease-out 0.618s';
+        anchorImage.style.top = `${anchorTargetFallTop}px`;
+        anchorImage.style.opacity = '0';
+        anchorImage.style.pointerEvents = 'none';
+
+        menuBlockInRope.style.top = `${menuBlockOpenTargetTop}px`;
+        menuBlockInRope.classList.add('visible-block');
+
+        itemRevealTimeouts.forEach(clearTimeout);
+        itemRevealTimeouts = [];
+        const revealDelayBase = 618;
+
+        menuItems.forEach((item, index) => {
+          const timeout = setTimeout(() => {
+            item.classList.add('visible');
+          }, revealDelayBase + index * 89);
+          itemRevealTimeouts.push(timeout);
+        });
+      }
+
+      function closeMenu() {
+        if (!isMenuOpen) return;
+        isMenuOpen = false;
+
+        // Hinweistext beim Schließen wieder einblenden
+        centerHint.classList.remove('hidden-hint');
+
+        thinGuideRope.style.transition = 'height 1.0s cubic-bezier(0.382, 0, 0.236, 1)';
+        thinGuideRope.style.height = `${ROPE_HEIGHT_INITIAL}px`;
+
+        menuBlockInRope.style.transition = 'top 1.0s cubic-bezier(0.382, 0, 0.236, 1), opacity 0.382s ease-out 0s, visibility 0s 0.382s';
+        menuBlockInRope.style.top = `${MENU_BLOCK_TOP_INITIAL}px`;
+        menuBlockInRope.classList.remove('visible-block');
+
+        anchorImage.style.transition = 'none';
+        anchorImage.style.top = `${window.innerHeight - ANCHOR_HEIGHT + 8}px`;
+        anchorImage.style.opacity = '0';
+
+        requestAnimationFrame(() => {
+          anchorImage.style.transition = 'top 1.0s cubic-bezier(0.382, 0, 0.236, 1), opacity 0.382s ease-in 0.382s';
+          anchorImage.style.top = `${ANCHOR_TOP_INITIAL}px`;
+          anchorImage.style.opacity = '1';
+          anchorImage.style.pointerEvents = 'auto';
+        });
+
+        itemRevealTimeouts.forEach(clearTimeout);
+        itemRevealTimeouts = [];
+        menuItems.forEach(item => item.classList.remove('visible'));
+      }
+
+      anchorImage.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!isMenuOpen) openMenu();
+      });
+
+      document.addEventListener('click', (event) => {
+        if (isMenuOpen && !menuBlockInRope.contains(event.target) && event.target !== anchorImage) {
+          closeMenu();
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isMenuOpen) {
+          closeMenu();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        updateTargetTop();
+        if (isMenuOpen) {
+          menuBlockInRope.style.top = `${menuBlockOpenTargetTop}px`;
+          const anchorTargetFallTop = window.innerHeight - ANCHOR_HEIGHT + 8;
+          thinGuideRope.style.height = `${anchorTargetFallTop + ROPE_CONNECTION_OFFSET_Y}px`;
+        }
+      });
+
+      createMenuItems();
+      setupInitialPositions();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kohlenstoffatom Simulation – Quantenmechanisches Orbitalmodell</title>
+  <style>
+    :root {
+      --phi: 1.6180339887;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #0d1117;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      line-height: var(--phi);
+    }
+    canvas { display: block; }
+    #infoPanel {
+      position: absolute;
+      top: 21px;
+      left: 21px;
+      color: #f0f6fc;
+      font-size: 13px;
+      background-color: rgba(22, 27, 34, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 13px 21px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      width: 288px;
+      z-index: 10;
+      box-shadow: 0 8px 21px rgba(0, 0, 0, 0.5);
+    }
+    #infoPanel label, #infoPanel span, #infoPanel p {
+      display: block;
+      margin-bottom: 6px;
+    }
+    #infoPanel input[type="range"] {
+      width: 144px;
+      vertical-align: middle;
+      cursor: pointer;
+    }
+    #infoPanel h3 {
+      margin-top: 0;
+      margin-bottom: 8px;
+      font-size: 21px;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 5px;
+      color: #38bdf8;
+    }
+    .orbital-toggles {
+      margin: 8px 0;
+      padding: 8px 0;
+      border-top: 1px solid #30363d;
+      border-bottom: 1px solid #30363d;
+    }
+    .orbital-toggles label {
+      cursor: pointer;
+      user-select: none;
+    }
+    #closeInfoButton {
+      position: absolute;
+      top: 8px;
+      right: 13px;
+      background: none;
+      border: none;
+      color: #c9d1d9;
+      font-size: 21px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    #closeInfoButton:hover { color: #ff7b72; }
+    #reopenInfoButton {
+      position: absolute;
+      top: 21px;
+      left: 21px;
+      display: none;
+      background-color: rgba(22, 27, 34, 0.85);
+      color: #38bdf8;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      cursor: pointer;
+      z-index: 10;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+<button id="reopenInfoButton">☰ Orbitale & Info</button>
+<script>
+window.onload = function() {
+  const PHI = (1 + Math.sqrt(5)) / 2;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(52.6, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 13, 21);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.minDistance = 5;
+  controls.maxDistance = 89;
+  controls.update();
+
+  scene.add(new THREE.AmbientLight(0x888888));
+  const pointLight = new THREE.PointLight(0xffffff, 1.2, 200);
+  pointLight.position.set(13, 21, 21);
+  scene.add(pointLight);
+  const pointLight2 = new THREE.PointLight(0xffffff, 0.618, 200);
+  pointLight2.position.set(-13, -13, -21);
+  scene.add(pointLight2);
+
+  // Atomkern (Kohlenstoff-12: 6 Protonen, 6 Neutronen auf Goldenem Ikosaeder)
+  const nucleusGroup = new THREE.Group();
+  const protonMaterial = new THREE.MeshStandardMaterial({ color: 0xff3b30, roughness: 0.382 });
+  const neutronMaterial = new THREE.MeshStandardMaterial({ color: 0x8e8e93, roughness: 0.382 });
+  const particleRadius = 0.35;
+  const scale = 0.35;
+
+  const icosahedronVertices = [
+    [0, 1, PHI], [0, -1, -PHI], [1, PHI, 0], [-1, -PHI, 0], [PHI, 0, 1], [-PHI, 0, -1],
+    [0, 1, -PHI], [0, -1, PHI], [-1, PHI, 0], [1, -PHI, 0], [-PHI, 0, 1], [PHI, 0, -1]
+  ];
+
+  icosahedronVertices.forEach((v, idx) => {
+    const nucleon = new THREE.Mesh(
+      new THREE.SphereGeometry(particleRadius, 16, 16),
+      idx < 6 ? protonMaterial : neutronMaterial
+    );
+    nucleon.position.set(v[0] * scale, v[1] * scale, v[2] * scale);
+    nucleusGroup.add(nucleon);
+  });
+  scene.add(nucleusGroup);
+
+  const axesHelper = new THREE.AxesHelper(13);
+  axesHelper.material.transparent = true;
+  axesHelper.material.opacity = 0.236;
+  scene.add(axesHelper);
+
+  function createCloudTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.382, 'rgba(255, 255, 255, 0.618)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(canvas);
+  }
+  const cloudTexture = createCloudTexture();
+
+  function createOrbitalCloud(type, particleCount, bound, size) {
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+
+    const col1s = new THREE.Color(0x0077ff);
+    const col2s = new THREE.Color(0x00e5ff);
+    const colPos = new THREE.Color(0x38bdf8);
+    const colNeg = new THREE.Color(0xc084fc);
+
+    let count = 0;
+    while (count < particleCount) {
+      const x = (Math.random() * 2 - 1) * bound;
+      const y = (Math.random() * 2 - 1) * bound;
+      const z = (Math.random() * 2 - 1) * bound;
+      const r = Math.sqrt(x * x + y * y + z * z);
+      if (r === 0) continue;
+
+      let density = 0;
+      const c = new THREE.Color();
+
+      if (type === '1s') {
+        density = Math.exp(-0.95 * r);
+        c.copy(col1s);
+      } else if (type === '2s') {
+        const radialNode = (1 - 0.45 * r);
+        density = (radialNode * radialNode) * Math.exp(-0.42 * r) * 0.85;
+        c.copy(col2s);
+      } else if (type === '2px') {
+        const cosTheta = x / r;
+        density = (r * r) * Math.exp(-0.62 * r) * (cosTheta * cosTheta) * 0.45;
+        c.copy(x >= 0 ? colPos : colNeg);
+      } else if (type === '2py') {
+        const cosTheta = y / r;
+        density = (r * r) * Math.exp(-0.62 * r) * (cosTheta * cosTheta) * 0.45;
+        c.copy(y >= 0 ? colPos : colNeg);
+      }
+
+      if (Math.random() < density) {
+        positions[count * 3] = x;
+        positions[count * 3 + 1] = y;
+        positions[count * 3 + 2] = z;
+
+        colors[count * 3] = c.r;
+        colors[count * 3 + 1] = c.g;
+        colors[count * 3 + 2] = c.b;
+        count++;
+      }
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+      size: size,
+      map: cloudTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.618,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    return new THREE.Points(geometry, material);
+  }
+
+  const orbitalGroup = new THREE.Group();
+  const cloud1s = createOrbitalCloud('1s', 4500, 5.0, 0.24);
+  const cloud2s = createOrbitalCloud('2s', 6500, 12.0, 0.24);
+  const cloud2px = createOrbitalCloud('2px', 5500, 13.0, 0.26);
+  const cloud2py = createOrbitalCloud('2py', 5500, 13.0, 0.26);
+
+  orbitalGroup.add(cloud1s, cloud2s, cloud2px, cloud2py);
+  scene.add(orbitalGroup);
+
+  let simulationTimeScale = 1.0;
+
+  const infoDiv = document.createElement('div');
+  infoDiv.id = 'infoPanel';
+  infoDiv.innerHTML = `
+    <button id="closeInfoButton" title="Schließen">&times;</button>
+    <h3>Kohlenstoff (C-12)</h3>
+    <p>Quantenmechanisches Orbitalmodell (1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>2</sup>).</p>
+    <p><b>Kern:</b> 6 Protonen (rot), 6 Neutronen (grau).</p>
+    <div class="orbital-toggles">
+      <b>Besetzte Orbitale (6 e<sup>&minus;</sup>):</b>
+      <label><input type="checkbox" id="chk1s" checked> 1s-Orbital (2 e<sup>&minus;</sup>, Kugel innen)</label>
+      <label><input type="checkbox" id="chk2s" checked> 2s-Orbital (2 e<sup>&minus;</sup>, Kugel außen)</label>
+      <label><input type="checkbox" id="chk2px" checked> 2p<sub>x</sub>-Orbital (1 e<sup>&minus;</sup>, Hantel X)</label>
+      <label><input type="checkbox" id="chk2py" checked> 2p<sub>y</sub>-Orbital (1 e<sup>&minus;</sup>, Hantel Y)</label>
+    </div>
+    <p style="font-size:11px; color:#8b949e;">Farben bei 2p zeigen die Wellenfunktions-Phase (+ blau / &minus; violett).</p>
+    <label for="timeScaleSlider">Rotation: <span id="timeScaleValue" style="display:inline;">1.0x</span></label>
+    <input type="range" id="timeScaleSlider" min="0.0" max="5" step="0.1" value="1.0">`;
+  document.body.appendChild(infoDiv);
+
+  const reopenBtn = document.getElementById('reopenInfoButton');
+
+  document.getElementById('chk1s').addEventListener('change', e => cloud1s.visible = e.target.checked);
+  document.getElementById('chk2s').addEventListener('change', e => cloud2s.visible = e.target.checked);
+  document.getElementById('chk2px').addEventListener('change', e => cloud2px.visible = e.target.checked);
+  document.getElementById('chk2py').addEventListener('change', e => cloud2py.visible = e.target.checked);
+
+  const timeScaleSlider = document.getElementById('timeScaleSlider');
+  const timeScaleValue = document.getElementById('timeScaleValue');
+  timeScaleSlider.addEventListener('input', (event) => {
+    simulationTimeScale = parseFloat(event.target.value);
+    timeScaleValue.textContent = `${simulationTimeScale.toFixed(1)}x`;
+  });
+
+  document.getElementById('closeInfoButton').addEventListener('click', () => {
+    infoDiv.style.display = 'none';
+    reopenBtn.style.display = 'block';
+  });
+
+  reopenBtn.addEventListener('click', () => {
+    infoDiv.style.display = 'block';
+    reopenBtn.style.display = 'none';
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const scaledTimeFactor = simulationTimeScale;
+
+    nucleusGroup.rotation.y += 0.005 * scaledTimeFactor;
+    nucleusGroup.rotation.x += (0.005 / PHI) * scaledTimeFactor;
+
+    orbitalGroup.rotation.y += 0.002 * scaledTimeFactor;
+    axesHelper.rotation.y += 0.002 * scaledTimeFactor;
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+};
+</script>
+</body>
+</html>
